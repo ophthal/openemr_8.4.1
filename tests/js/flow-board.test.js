@@ -869,3 +869,56 @@ describe('the PID and Patient cells', () => {
         expect(window.topatient).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('board paging', () => {
+    beforeEach(() => {
+        window.flowBoardConfig = { text: {} };
+        window.refreshMe = jest.fn();
+        window.flowBoardPage = 1;
+        window.flowBoardPaged = false;
+        jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    function board(pager) {
+        document.body.innerHTML = `<div id="flb_table"><table><tbody><tr><td>one</td></tr></tbody></table>${
+            pager ? '<div class="flb-pager"><button data-flb-page-target="2">Next</button></div>' : ''
+        }</div><input id="form_patient_name" value="">`;
+        return document.getElementById('flb_table');
+    }
+
+    test('a pager click asks for that page, in place', () => {
+        board(true);
+        document.querySelector('[data-flb-page-target]').click();
+        expect(window.flowBoardPage).toBe(2);
+        expect(window.refreshMe).toHaveBeenCalledWith(false, true);
+    });
+
+    test('a redraw with a pager marks the board paged, and it stays paged while a patient box narrows it', () => {
+        window.flowBoardRedrawn(board(true));
+        expect(window.flowBoardPaged).toBe(true);
+
+        document.getElementById('form_patient_name').value = 'smith';
+        window.flowBoardRedrawn(board(false));
+        expect(window.flowBoardPaged).toBe(true);
+
+        document.getElementById('form_patient_name').value = '';
+        window.flowBoardRedrawn(board(false));
+        expect(window.flowBoardPaged).toBe(false);
+    });
+
+    test('typing in a patient box on a paged board reloads at the first page', () => {
+        board(true);
+        window.flowBoardPaged = true;
+        window.flowBoardPage = 3;
+        const input = document.getElementById('form_patient_name');
+        input.value = 'smi';
+        input.dispatchEvent(new window.Event('input', { bubbles: true }));
+        jest.advanceTimersByTime(300);
+        expect(window.flowBoardPage).toBe(1);
+        expect(window.refreshMe).toHaveBeenCalledWith(false, true);
+    });
+});

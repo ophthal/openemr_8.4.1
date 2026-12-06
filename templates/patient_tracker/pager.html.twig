@@ -1,0 +1,16 @@
+{# The Flow Board's pager, under the table when the appointments fill more than one page
+   (100 a page, PatientTrackerService's FlowBoardPaginator). The buttons carry the page they
+   ask for; library/js/flowBoard.js fetches it.
+
+   Input: page, pages, total, from, to (1based counts of the rows being shown)
+
+   @package   OpenEMR
+   @link      https://www.open-emr.org
+   @author    David Eschelbacher <psoas@tampabay.rr.com>
+   @copyright Copyright (c) 2026 OpenCoreEMR Inc.
+   @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3 #}
+<div class="flb-pager text-center py-2 d-print-none" role="navigation" aria-label="{{ 'Flow Board pages'|xla }}">
+    <button type="button" class="btn btn-outline-secondary btn-sm mr-2" data-flb-page-target="{{ page - 1 }}"{% if page <= 1 %} disabled{% endif %}><i class="fa fa-chevron-left" aria-hidden="true"></i> {{ 'Prev'|xlt }}</button>
+    <span>{{ 'Showing'|xlt }} {{ from }}–{{ to }} {{ 'of'|xlt }} {{ total }} {{ 'appointments'|xlt }} ({{ 'page'|xlt }} {{ page }} {{ 'of'|xlt }} {{ pages }}) — {{ 'refine filters to narrow the board'|xlt }}</span>
+    <button type="button" class="btn btn-outline-secondary btn-sm ml-2" data-flb-page-target="{{ page + 1 }}"{% if page >= pages %} disabled{% endif %}>{{ 'Next'|xlt }} <i class="fa fa-chevron-right" aria-hidden="true"></i></button>
+</div>

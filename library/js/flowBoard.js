@@ -13,6 +13,9 @@
  *   date range menu reloads the board in place;
  * - the filter menus and the date range menu are buttons that open the same kind of menu, over
  *   a hidden <select> that keeps the value (the board's scripts and the form read it);
+ * - over 100 appointments the board is paged server-side: the pager under the table fetches
+ *   one page at a time, timer refreshes keep the page, and the patient boxes go to the server
+ *   while paged (refreshMe() in patient_tracker.php);
  * - rows whose status or room changed since the last load flash once, and an empty board
  *   says so, with Clear filters when filters hide every row;
  * - messages show as toasts;
@@ -647,6 +650,9 @@ function flowBoardMarkChanges(root, previous) {
             if (keys) {
                 loadedDates = keys.from + keys.to;
             }
+            // A reload the user asked for starts again at the first page; the timer's
+            // refreshMe(true) does not come through here, so it keeps the pager's page.
+            window.flowBoardPage = 1;
             if (typeof window.refreshMe === 'function') {
                 window.refreshMe(false, true);
             }
@@ -861,6 +867,14 @@ function flowBoardMarkChanges(root, previous) {
         if (!target.closest('.flb-settings-host')) {
             showSettings(false);
         }
+        var pagerButton = target.closest('[data-flb-page-target]');
+        if (pagerButton) {
+            window.flowBoardPage = parseInt(pagerButton.getAttribute('data-flb-page-target'), 10) || 1;
+            if (typeof window.refreshMe === 'function') {
+                window.refreshMe(false, true);
+            }
+            return;
+        }
         if (target.closest('#flb_clear_filters, .flb-clear-filters')) {
             clearFilters();
             return;
@@ -896,6 +910,17 @@ function flowBoardMarkChanges(root, previous) {
         } else if (/^form_(apptcat|apptstatus|facility|provider)$/.test(target.id)) {
             // The board loads only the rows these filters allow, so load again for the new ones.
             reload(0);
+        }
+    });
+
+    // On a paged board the patient boxes filter server-side (see refreshMe() in
+    // patient_tracker.php): typing reloads the first page, debounced by reload(), instead
+    // of only narrowing the page already shown. The boxes' own keyup still refines the
+    // shown page instantly in the meantime.
+    document.addEventListener('input', function (event) {
+        var target = event.target;
+        if (target && (target.id === 'form_patient_name' || target.id === 'form_patient_id') && window.flowBoardPaged) {
+            reload(300);
         }
     });
 
@@ -1004,6 +1029,13 @@ function flowBoardMarkChanges(root, previous) {
         if (!root) {
             return;
         }
+        // Paged when the server sent a pager; stay paged while a patient box narrows the
+        // board, so the boxes keep going to the server (see refreshMe() in patient_tracker.php).
+        var patientFilterActive = ['form_patient_id', 'form_patient_name'].some(function (id) {
+            var field = document.getElementById(id);
+            return field && field.value !== '';
+        });
+        window.flowBoardPaged = !!root.querySelector('.flb-pager') || (window.flowBoardPaged === true && patientFilterActive);
         flowBoardMarkRepeats(root);
         // A badge whose save is still pending stays disabled in the new table.
         Object.keys(pendingSaves).forEach(function (key) {

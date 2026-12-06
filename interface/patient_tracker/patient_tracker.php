@@ -33,6 +33,7 @@ use OpenEMR\Appointment\FlowBoard\FlowBoardChange;
 use OpenEMR\Appointment\FlowBoard\FlowBoardChangeEndpoint;
 use OpenEMR\Appointment\FlowBoard\FlowBoardDetailChange;
 use OpenEMR\Appointment\FlowBoard\FlowBoardFilters;
+use OpenEMR\Appointment\FlowBoard\FlowBoardPaginator;
 use OpenEMR\Appointment\FlowBoard\LegacyFlowBoardStore;
 use OpenEMR\Appointment\VisitList\VisitListFlowBoard;
 use OpenEMR\Appointment\VisitList\VisitListService;
@@ -261,11 +262,23 @@ if (!($_REQUEST['flb_table'] ?? null)) {
     $collectLockedEncounters = OEGlobalsBag::getInstance()->getBoolean('ptkr_show_encounter')
         && OEGlobalsBag::getInstance()->getBoolean('lock_esign_all');
     $chk_prov = [];  // list of providers with appointments
-    $encounterIds = [];
     // Scan appointments for additional info
     foreach ($appointments as $apt) {
         $chk_prov[$apt['uprovider_id']] = FlowBoardFilters::providerName($apt);
-        if ($collectLockedEncounters) {
+    }
+
+    // One page of rows: the counts above stay based on the full set, but rendering (and its
+    // per-row tracker queries below) only pays for the page being shown.
+    $flbRequestedPage = max(1, CurrentRequest::get()->request->getInt('flb_page', 1));
+    $flbPaged = FlowBoardPaginator::paginate($appointments, $flbRequestedPage);
+    $flbTotal = $flbPaged['total'];
+    $flbPageNow = $flbPaged['page'];
+    $flbPages = $flbPaged['pages'];
+    $appointments = $flbPaged['rows'];
+
+    $encounterIds = [];
+    if ($collectLockedEncounters) {
+        foreach ($appointments as $apt) {
             $encValue = $apt['encounter'] ?? null;
             if (is_numeric($encValue) && (int)$encValue !== 0) {
                 $encounterIds[(int)$encValue] = true;
@@ -593,6 +606,15 @@ if (!($_REQUEST['flb_table'] ?? null)) {
                     </tbody>
                 </table>
                 </div>
+                <?php if ($flbPages > 1) {
+                    echo ServiceContainer::getTwig()->render('patient_tracker/pager.html.twig', [
+                        'page' => $flbPageNow,
+                        'pages' => $flbPages,
+                        'total' => $flbTotal,
+                        'from' => ($flbPageNow - 1) * FlowBoardPaginator::PAGE_SIZE + 1,
+                        'to' => min($flbPageNow * FlowBoardPaginator::PAGE_SIZE, $flbTotal),
+                    ]);
+                } ?>
 
     <?php
 }
@@ -668,6 +690,11 @@ function myLocalJS(SessionInterface $session): void
          * Only the newest refresh draws, so a slow earlier one can't replace it.
          */
         var refreshGeneration = 0;
+        // Server-side paging over 100 rows (library/js/flowBoard.js drives both): the page
+        // the pager last asked for, and whether the board is currently paged. Timer refreshes
+        // keep the page; user reloads (filters, dates, Refresh) reset it in flowBoard.js.
+        window.flowBoardPage = window.flowBoardPage || 1;
+        window.flowBoardPaged = false;
         function refreshMe(fromTimer, inPlace) {
             var generation = ++refreshGeneration;
 
@@ -692,8 +719,13 @@ function myLocalJS(SessionInterface $session): void
                 form_facility: $("#form_facility").val(),
                 form_provider: $("#form_provider").val(),
                 form_apptstatus: $("#form_apptstatus").val(),
+                flb_page: window.flowBoardPage || 1,
                 // The patient boxes filter only in the browser (refineMe()): the server matches
-                // names and IDs differently, so rows it left out could not come back.
+                // names and IDs differently, so rows it left out could not come back. On a paged
+                // board the slice is cut server-side before refineMe() runs, so there the boxes
+                // must go to the server or matches past the page could never be reached.
+                form_patient_name: window.flowBoardPaged ? $("#form_patient_name").val() : '',
+                form_patient_id: window.flowBoardPaged ? $("#form_patient_id").val() : '',
                 form_apptcat: $("#form_apptcat").val(),
                 kiosk: $("#kiosk").val(),
                 skip_timeout_reset: skip_timeout_reset,
