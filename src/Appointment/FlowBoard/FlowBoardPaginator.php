@@ -18,8 +18,11 @@ namespace OpenEMR\Appointment\FlowBoard;
 
 final readonly class FlowBoardPaginator
 {
-    /** Rows rendered per Flow Board page. */
-    public const PAGE_SIZE = 100;
+    /** Rows rendered per Flow Board page when the user has not chosen a size. */
+    public const DEFAULT_PAGE_SIZE = 50;
+
+    /** The sizes the Settings menu offers (the user's own choice is a user setting). */
+    public const PAGE_SIZES = [25, 50, 100, 200];
 
     /**
      * The requested page of $appointments, clamped into range.
@@ -33,7 +36,7 @@ final readonly class FlowBoardPaginator
      * @param array<int, array<mixed>> $appointments
      * @return array{rows: array<int, array<mixed>>, total: int, page: int, pages: int}
      */
-    public static function paginate(array $appointments, int $page, int $perPage = self::PAGE_SIZE): array
+    public static function paginate(array $appointments, int $page, int $perPage = self::DEFAULT_PAGE_SIZE): array
     {
         $perPage = max(1, $perPage);
         $total = count($appointments);

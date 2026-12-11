@@ -83,6 +83,12 @@ $uspfx = substr(__FILE__, strlen((string) $webserver_root)) . '.';
 // flow board and recall board share bootstrap settings:
 $setting_bootstrap_submenu = prevSetting('', 'setting_bootstrap_submenu', 'setting_bootstrap_submenu', ' ');
 $setting_selectors = prevSetting($uspfx, 'setting_selectors', 'setting_selectors', 'block');
+// Rows per Flow Board page: the user's own choice (Settings menu, default 50).
+$flbPageSizeSetting = UserSettingsService::getUserSetting($uspfx . 'flb_page_size');
+$flbPageSize = is_numeric($flbPageSizeSetting) ? (int) $flbPageSizeSetting : FlowBoardPaginator::DEFAULT_PAGE_SIZE;
+if (!in_array($flbPageSize, FlowBoardPaginator::PAGE_SIZES, true)) {
+    $flbPageSize = FlowBoardPaginator::DEFAULT_PAGE_SIZE;
+}
 $selectorsHidden = UserSettingsService::getUserSetting($uspfx . 'setting_selectors') === 'none';
 $form_apptcat = prevSetting($uspfx, 'form_apptcat', 'form_apptcat', '');
 $form_apptstatus = prevSetting($uspfx, 'form_apptstatus', 'form_apptstatus', '');
@@ -221,7 +227,7 @@ if (!($_REQUEST['flb_table'] ?? null)) {
         <?php
         // With opening in a new window turned off, a saved choice of New Window opens in this tab.
         $newWindowAllowed = OEGlobalsBag::getInstance()->getBoolean('gbl_pt_open_new_window');
-        echo ServiceContainer::getTwig()->render('patient_tracker/toolbar.html.twig', ['selectorsHidden' => $selectorsHidden, 'dateRange' => OEGlobalsBag::getInstance()->getBoolean('ptkr_date_range'), 'newWindowAllowed' => $newWindowAllowed, 'openPatientIn' => match ('checked') {
+        echo ServiceContainer::getTwig()->render('patient_tracker/toolbar.html.twig', ['pageSize' => $flbPageSize, 'pageSizes' => FlowBoardPaginator::PAGE_SIZES, 'pageSizeSetting' => $uspfx . 'flb_page_size', 'selectorsHidden' => $selectorsHidden, 'dateRange' => OEGlobalsBag::getInstance()->getBoolean('ptkr_date_range'), 'newWindowAllowed' => $newWindowAllowed, 'openPatientIn' => match ('checked') {
             UserSettingsService::getUserSetting($uspfx . 'setting_new_tab') => 'newTab',
             $newWindowAllowed ? UserSettingsService::getUserSetting($uspfx . 'setting_new_window') : null => 'newWindow',
             default => 'thisTab',
@@ -270,7 +276,7 @@ if (!($_REQUEST['flb_table'] ?? null)) {
     // One page of rows: the counts above stay based on the full set, but rendering (and its
     // per-row tracker queries below) only pays for the page being shown.
     $flbRequestedPage = max(1, CurrentRequest::get()->request->getInt('flb_page', 1));
-    $flbPaged = FlowBoardPaginator::paginate($appointments, $flbRequestedPage);
+    $flbPaged = FlowBoardPaginator::paginate($appointments, $flbRequestedPage, $flbPageSize);
     $flbTotal = $flbPaged['total'];
     $flbPageNow = $flbPaged['page'];
     $flbPages = $flbPaged['pages'];
@@ -611,8 +617,8 @@ if (!($_REQUEST['flb_table'] ?? null)) {
                         'page' => $flbPageNow,
                         'pages' => $flbPages,
                         'total' => $flbTotal,
-                        'from' => ($flbPageNow - 1) * FlowBoardPaginator::PAGE_SIZE + 1,
-                        'to' => min($flbPageNow * FlowBoardPaginator::PAGE_SIZE, $flbTotal),
+                        'from' => ($flbPageNow - 1) * $flbPageSize + 1,
+                        'to' => min($flbPageNow * $flbPageSize, $flbTotal),
                     ]);
                 } ?>
 
@@ -631,7 +637,7 @@ if (!($_REQUEST['flb_table'] ?? null)) { ?>
     </form>
 
     <?php myLocalJS($session); ?>
-    <?php echo ServiceContainer::getTwig()->render('patient_tracker/flow_board_script.html.twig', ['openPatientSettings' => ['newTab' => $uspfx . 'setting_new_tab', 'newWindow' => $uspfx . 'setting_new_window'], 'statuses' => ($flowBoardStore = new LegacyFlowBoardStore(new PatientTrackerService()))->activeOptions(FlowBoardChange::STATUS_LIST), 'rooms' => $flowBoardStore->activeOptions(FlowBoardChange::ROOM_LIST), 'categories' => $flowBoardStore->categories(), 'providers' => $flowBoardStore->providers(), 'dateFormat' => OEGlobalsBag::getInstance()->getInt('date_display_format'), 'today' => date('Y-m-d'), 'firstDayOfWeek' => OEGlobalsBag::getInstance()->getInt('first_day_week')]); ?>
+    <?php echo ServiceContainer::getTwig()->render('patient_tracker/flow_board_script.html.twig', ['openPatientSettings' => ['newTab' => $uspfx . 'setting_new_tab', 'newWindow' => $uspfx . 'setting_new_window'], 'pageSizeSetting' => $uspfx . 'flb_page_size', 'statuses' => ($flowBoardStore = new LegacyFlowBoardStore(new PatientTrackerService()))->activeOptions(FlowBoardChange::STATUS_LIST), 'rooms' => $flowBoardStore->activeOptions(FlowBoardChange::ROOM_LIST), 'categories' => $flowBoardStore->categories(), 'providers' => $flowBoardStore->providers(), 'dateFormat' => OEGlobalsBag::getInstance()->getInt('date_display_format'), 'today' => date('Y-m-d'), 'firstDayOfWeek' => OEGlobalsBag::getInstance()->getInt('first_day_week')]); ?>
 </body>
 </html>
     <?php

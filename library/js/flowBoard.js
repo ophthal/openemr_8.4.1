@@ -815,6 +815,36 @@ function flowBoardMarkChanges(root, previous) {
         return openPatientSaves;
     }
 
+    // Rows per page: the user's own setting, saved at once like the open-patient choice,
+    // then the board reloads from the first page with the new size.
+    document.addEventListener('change', function (event) {
+        var select = event.target instanceof Element ? event.target.closest('#flb_page_size') : null;
+        if (!select) {
+            return;
+        }
+        var settings = config();
+        if (window.top && typeof window.top.restoreSession === 'function') {
+            window.top.restoreSession();
+        }
+        var body = new URLSearchParams();
+        body.set('csrf_token_form', settings.csrfToken);
+        body.set('lab', settings.pageSizeSetting);
+        body.set('val', select.value);
+        fetch(settings.settingsUrl, { method: 'POST', body: body, credentials: 'same-origin' })
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error('Flow Board setting not saved: ' + response.status);
+                }
+                window.flowBoardPage = 1;
+                if (typeof window.refreshMe === 'function') {
+                    window.refreshMe(false, true);
+                }
+            })
+            .catch(function () {
+                toast(settings.text.failed);
+            });
+    });
+
     function settingsHostOf(node) {
         return node instanceof Element ? node.closest('.flb-settings-host') : null;
     }

@@ -59,6 +59,12 @@
                         <label class="form-check-label" for="flb_open_{{ value|attr }}">{{ label|text }}</label>
                     </div>
                     {% endfor %}
+                    <div id="flb_settings_page_size_title" class="flb-settings-title mt-2">{{ 'Rows per page'|xlt }}</div>
+                    <select id="flb_page_size" class="form-select form-select-sm" aria-labelledby="flb_settings_page_size_title">
+                        {% for size in pageSizes %}
+                        <option value="{{ size|attr }}"{% if size == pageSize %} selected{% endif %}>{{ size|text }}</option>
+                        {% endfor %}
+                    </select>
                 </div>
             </div>
         </div>
